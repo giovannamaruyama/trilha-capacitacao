@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Editor das trilhas</title>
+<meta name="claude:search" content="Mapa interativo da trilha de capacitação das áreas de uma empresa júnior, como Data Science e Computação, com abas para trocar de área. Um caminho de etapas em círculos coloridos por nível (básico verde, intermediário amarelo, avançado laranja, experiente vermelho) que se ramifica em áreas como BI, Machine Learning, Engenharia de Dados e IA Generativa. Clicar numa etapa abre a descrição, a carga horária e o link do curso; dá para marcar etapas como concluídas, e um modo de edição muda etapas, cursos e áreas e gera o arquivo de dados para publicar. Lembra um caminho de aprendizado gamificado ou um mapa de níveis.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f7fb,#0b1726);--card:light-dark(#fff,#13233a);--ink:light-dark(#10223a,#e8eef6);--mute:light-dark(#5a6b80,#9fb0c4);
+--line:light-dark(#cfd8e3,#2a3d57);--sky:#2f8fd0;--field:light-dark(#f4f7fb,#0e1c30);
+--b:#2fb35a;--i:#f2c230;--a:#f07c1e;--e:#e0393e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.05;margin:0}
+.top{background:#0f3d66;color:#fff;padding:28px max(5vw,16px) 22px}
+.top .in{max-width:1100px;margin:auto;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+.top h1{font-size:clamp(32px,5vw,48px)}
+.top p{margin:8px 0 0;color:#cfe3f5;max-width:60ch}
+.prog{min-width:220px;flex:0 1 300px}
+.prog b{font:700 28px Outfit,sans-serif}
+.bar{height:10px;border-radius:6px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:#7fd39a;width:0;transition:width .3s}
+#edbtn{margin-top:12px;min-height:44px;padding:0 18px;border-radius:10px;border:2px solid #fff;background:none;color:#fff;font:600 15px Inter,sans-serif;cursor:pointer}
+body.ed #edbtn{background:#fff;color:#0f3d66}
+.edbar{display:none;background:#fff3cd;color:#5a4300;padding:10px max(5vw,16px);font-size:15px}
+body.ed .edbar{display:block}
+.edbar .in{max-width:1100px;margin:auto}
+.map{position:relative;max-width:1100px;margin:auto;padding:12px max(3vw,12px) 60px}
+svg.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.lvl{position:relative;text-align:center;margin:34px 0 10px}
+.lvl span{display:inline-block;font:600 15px Outfit,sans-serif;padding:6px 16px;border-radius:20px;color:#10223a;position:relative;z-index:1}
+.lvl small{display:block;color:var(--mute);font-size:14px;margin-top:6px;position:relative;z-index:1}
+.trunk{display:flex;flex-direction:column;align-items:center;gap:22px}
+.trunk .node{transform:translateX(var(--x,0))}
+.fork{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:10px;margin-top:10px}
+.col{display:flex;flex-direction:column;align-items:center;gap:22px}
+.col h3{font-size:18px;text-align:center;min-height:2.2em;display:flex;align-items:end;justify-content:center;position:relative;z-index:1;background:var(--bg);padding:0 6px}
+@media(max-width:700px){.fork{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:40px}}
+.node{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;width:130px}
+.dot{width:68px;height:68px;border-radius:50%;background:var(--c);display:grid;place-items:center;box-shadow:0 6px 0 color-mix(in srgb,var(--c) 60%,#000);transition:transform .15s}
+.node.cp .dot{width:82px;height:82px;border-radius:24px}
+.node:hover .dot{transform:translateY(-3px)}
+.node:focus-visible{outline:none}.node:focus-visible .dot{outline:3px solid var(--sky);outline-offset:4px}
+.dot svg{width:32px;height:32px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.node.done .dot{background:var(--card);border:4px solid var(--c);box-shadow:none}
+.node.done .dot svg{stroke:var(--c)}
+.node .t{font-size:14px;font-weight:600;line-height:1.25;text-align:center;background:var(--bg);padding:0 4px;border-radius:4px}
+.node .h{font-size:13px;color:var(--mute);margin-top:-4px;background:var(--bg);padding:0 4px}
+.add,.mini{display:none;position:relative;z-index:1;border:2px dashed var(--line);background:var(--bg);color:var(--mute);border-radius:12px;min-height:44px;padding:0 14px;font:600 14px Inter,sans-serif;cursor:pointer}
+body.ed .add,body.ed .mini{display:inline-block}
+.mini{min-height:36px;padding:0 10px;font-size:13px;margin-top:6px}
+.end{display:flex;justify-content:center;margin-top:40px}
+.note{max-width:1100px;margin:0 auto;padding:0 max(3vw,16px) 40px;color:var(--mute);font-size:14px}
+.note a{color:var(--sky)}
+/* painel */
+.sheet{position:fixed;inset:0;display:none;z-index:10}
+.sheet.on{display:block}
+.sheet .bg{position:absolute;inset:0;background:rgba(5,15,30,.45)}
+.pane{position:absolute;right:0;top:0;bottom:0;width:min(460px,100%);background:var(--card);padding:24px 22px;overflow:auto;box-shadow:-10px 0 30px rgba(0,0,0,.2)}
+.pane .tag{display:inline-block;font-size:13px;font-weight:600;padding:3px 12px;border-radius:14px;color:#10223a;background:var(--c)}
+.pane h2{font-size:30px;margin:12px 0 8px}
+.pane p{margin:0 0 14px;white-space:pre-line}
+.pane .meta{color:var(--mute);font-size:14px;margin-bottom:16px}
+.pane .meta b{color:var(--ink);font:700 22px Outfit,sans-serif;display:block}
+.pane ul{padding-left:18px;margin:0 0 16px}
+.pane li{margin-bottom:8px}
+.pane a{color:var(--sky);font-weight:600}
+.pane .cpx{background:color-mix(in srgb,var(--c) 18%,transparent);border-radius:10px;padding:12px 14px;margin-bottom:18px;font-size:15px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.btns button,.f button{min-height:44px;padding:0 16px;border-radius:10px;font:600 15px Inter,sans-serif;cursor:pointer;border:2px solid var(--line);background:none;color:var(--ink)}
+.btns .go{background:var(--c,#2f8fd0);border-color:var(--c,#2f8fd0);color:#10223a}
+.btns .del{color:#c0262c;border-color:#e9b3b5}
+.x{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:50%;border:0;background:none;color:var(--ink);font-size:26px;cursor:pointer}
+.f label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+.f input,.f select,.f textarea{width:100%;font:16px Inter,sans-serif;padding:10px 12px;border-radius:10px;border:2px solid var(--line);background:var(--field);color:var(--ink)}
+.f textarea{min-height:90px;resize:vertical}
+.f .row{display:flex;gap:10px;align-items:center}
+.f .chk{display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:600}
+.f .chk input{width:22px;height:22px}
+.crs{border:2px solid var(--line);border-radius:12px;padding:8px 12px 12px;margin-top:10px}
+.msg{font-size:14px;color:var(--mute);min-height:1.4em;margin-top:8px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.tab{min-height:40px;padding:0 16px;border-radius:20px;border:2px solid rgba(255,255,255,.5);background:none;color:#fff;font:600 15px Inter,sans-serif;cursor:pointer}
+.tab.on{background:#fff;color:#0f3d66;border-color:#fff}
+.tab.add2{display:none;border-style:dashed}
+body.ed .tab.add2{display:inline-block}
+.edbar p{margin:0 0 8px}.edbar .btns button{background:#fff}.edbar .btns .go{background:#2fb35a;border-color:#2fb35a}
+.edbar details{margin-top:8px}.edbar ol{margin:6px 0 0;padding-left:20px}
+.dirty{background:#fde2e1;color:#7a1518;padding:10px max(5vw,16px);font-size:15px}
+.emp{text-align:center;color:var(--mute);margin:40px 0}
+.ql{display:block;font-size:14px;color:#cfe3f5;margin-bottom:4px}
+#quem{width:100%;min-height:44px;font:600 16px Inter,sans-serif;border-radius:10px;border:0;padding:0 10px;margin-bottom:10px;color:#10223a;background:#fff}
+.qm{font-size:14px;color:#ffd27a;min-height:1.2em;margin:-4px 0 8px}
+body:not(.editor) #edbtn,body:not(.editor) .edbar,body:not(.editor) .dirty{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body class="editor">
+<script>window.MODO_EDITOR=true</script>
+<header class="top"><div class="in">
+<div><nav class="tabs" id="tabs"></nav><h1 id="ttl">Trilha</h1><p>Clique numa etapa para ver o que estudar e o link do curso. Marque o que você já concluiu.</p></div>
+<div class="prog"><div id="quemw" hidden><label for="quem" class="ql">Seu nome</label><select id="quem"></select><div class="qm" id="qmsg"></div></div><div><b id="pc">0</b> de <span id="pt">0</span> etapas concluídas</div><div class="bar"><i id="pb"></i></div><button id="edbtn">Editar trilha</button></div>
+</div></header>
+<div class="edbar"><div class="in"><p><b>Modo edição.</b> Clique numa etapa para mudar texto, horas ou cursos; use os botões tracejados para adicionar etapas e áreas. As mudanças ficam só neste navegador até você baixar o arquivo e subir no GitHub.</p>
+<div class="btns"><button id="btr">Renomear ou excluir esta trilha</button><button class="go" id="bdl" style="--c:#2fb35a">Baixar trilhas.js</button><button id="bcp">Copiar conteúdo</button><button class="del" id="bdisc">Descartar alterações</button></div>
+<p class="msg" id="pubmsg"></p>
+<details><summary>Como publicar as mudanças</summary><ol><li>Clique em <b>Baixar trilhas.js</b>.</li><li>No repositório do site no GitHub, abra o arquivo <b>trilhas.js</b>, clique no lápis (Edit) ou use <b>Add file → Upload files</b> e envie o arquivo baixado.</li><li>Clique em <b>Commit changes</b>. Em 1 a 2 minutos o site mostra a nova versão para todos.</li></ol></details></div></div>
+<div class="dirty" id="dirty" hidden>Você tem alterações neste navegador que ainda não estão no site. Abra <b>Editar trilha</b> para baixar o arquivo ou descartar.</div>
+
+<main class="map" id="map">
+<svg class="wires" id="wires"></svg>
+<div id="body"></div>
+</main>
+
+<div class="sheet" id="sheet"><div class="bg" id="sbg"></div>
+<aside class="pane" id="pane" role="dialog" aria-modal="true" aria-label="Etapa">
+<button class="x" id="px" aria-label="Fechar">×</button>
+<div id="pv"></div>
+</aside></div>
+
+<script src="config.js"></script>
+<script src="trilhas.js"></script>
+<script>
+{
+const N=(k,l,t,h,d,cs,x)=>({k,l,t,h:String(h),d,c:cs||[],cp:!!x,x:x||''});
+const L={b:['Básico','var(--b)'],i:['Intermediário','var(--i)'],a:['Avançado','var(--a)'],e:['Experiente','var(--e)']};
+const DKEY='trilha-rascunho';
+let ALL=null,dirty=false;
+const EDITOR=!!window.MODO_EDITOR;
+if(EDITOR)try{const r=localStorage.getItem(DKEY);if(r){const v=JSON.parse(r);if(v&&v.base===window.TRILHAS.atualizado&&v.trilhas){ALL=v.trilhas;dirty=true}}}catch(e){}
+if(!ALL)ALL=structuredClone(window.TRILHAS.trilhas);
+let tid=(location.hash.slice(1)&&ALL.some(t=>t.id===location.hash.slice(1)))?location.hash.slice(1):(()=>{try{return localStorage.getItem('trilha-area')}catch(e){return null}})();
+if(!ALL.some(t=>t.id===tid))tid=ALL[0].id;
+let D=ALL.find(t=>t.id===tid);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const okUrl=u=>/^https:\/\//.test(u||'');
+const hrs=h=>{h=String(h||'').trim();return /\d$/.test(h)?h+' h':h};
+const KEY='trilha-feito';
+let DONE={};try{DONE=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+try{const old=JSON.parse(localStorage.getItem('trilha-ds-feito')||'null');if(old&&!DONE['data-science'])DONE['data-science']=old}catch(e){}
+let done=DONE[tid]||(DONE[tid]={});
+// ---- progresso na planilha (Apps Script) ----
+const API=(window.PROGRESSO_URL||'').trim();
+const REMOTO=!!API&&!EDITOR;
+let quem='',busy=false;
+const pick=()=>{try{return localStorage.getItem('trilha-membro-'+tid)||''}catch(e){return''}};
+async function api(q){const u=API+(API.includes('?')?'&':'?')+new URLSearchParams(q);
+ const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),15000);
+ try{const r=await fetch(u,{signal:ctl.signal});const j=await r.json();if(j.erro)throw new Error(j.erro);return j}finally{clearTimeout(tm)}}
+function status(t){$('qmsg').textContent=t||''}
+async function loadMembros(){
+ if(!REMOTO)return;const sel=$('quem');sel.innerHTML='<option value="">Carregando nomes…</option>';sel.disabled=true;
+ try{const j=await api({acao:'membros',trilha:tid,nome:D.nome});
+  sel.innerHTML='<option value="">Escolha seu nome</option>'+j.membros.map(m=>`<option>${esc(m)}</option>`).join('');sel.disabled=false;
+  const p=pick();if(p&&j.membros.includes(p)){sel.value=p;await loadProg(p)}else{quem='';done={};render()}
+  if(!j.membros.length)status('Nenhum membro cadastrado nesta área ainda.');else status('');
+ }catch(e){sel.innerHTML='<option value="">Sem conexão</option>';status('Não deu para carregar os nomes. Tente recarregar a página.')}}
+async function loadProg(m){quem=m;done={};render();if(!m){status('');return}
+ status('Carregando seu progresso…');
+ try{const j=await api({acao:'progresso',trilha:tid,membro:m});if(quem!==m)return;done={};j.etapas.forEach(k=>done[k]=1);render();status('')}
+ catch(e){status('Não deu para carregar seu progresso. Tente recarregar.')}}
+async function toggle(n){
+ if(!REMOTO){if(done[n.k])delete done[n.k];else done[n.k]=1;saveDone();render();return true}
+ if(!quem){status('Escolha seu nome no topo para marcar etapas.');return false}
+ if(busy)return false;busy=true;const was=!!done[n.k];
+ if(was)delete done[n.k];else done[n.k]=1;render();status('Salvando…');
+ try{await api({acao:'marcar',trilha:tid,nome:D.nome,membro:quem,etapa:n.k,titulo:n.t,feito:was?'0':'1'});status('Salvo na planilha.')}
+ catch(e){if(was)done[n.k]=1;else delete done[n.k];render();status('Não salvou: '+e.message)}
+ finally{busy=false}return true}
+
+const saveDone=()=>{try{localStorage.setItem(KEY,JSON.stringify(DONE))}catch(e){}};
+const ico={c:'<path d="M5 5h9a4 4 0 0 1 4 4v10H9a4 4 0 0 1-4-4z"/><path d="M9 9h5M9 13h5"/>',cp:'<path d="M6 21V4"/><path d="M6 4h11l-2.5 4L17 12H6"/>',e:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',ok:'<path d="M5 12.5l4.5 4.5L19 7"/>'};
+const all=()=>[...D.B,...D.I,...D.F.flatMap(f=>f.s),D.E];
+// onde está cada etapa: [lista, índice]
+const where=k=>{for(const a of [D.B,D.I,...D.F.map(f=>f.s)]){const i=a.findIndex(n=>n.k===k);if(i>=0)return[a,i]}return[null,-1]};
+const zig=i=>[0,-70,-20,60,20][i%5];
+let edit=false;
+
+const nodeH=(n,x)=>{const g=done[n.k]?ico.ok:ico[n.cp?'cp':n.l==='e'?'e':'c'];
+ return `<button class="node${n.cp?' cp':''}${done[n.k]?' done':''}" data-k="${esc(n.k)}" style="--c:${L[n.l]?.[1]||'var(--b)'};${x!=null?'--x:'+x+'px':''}"><span class="dot"><svg viewBox="0 0 24 24">${g}</svg></span><span class="t">${esc(n.t)}</span><span class="h">${esc(hrs(n.h))}</span></button>`};
+const cap=(s,lab,bg,fg)=>`<div class="lvl"><span style="background:${bg};${fg?'color:'+fg:''}">${lab}</span><small>${esc(D.cap[s])}</small><button class="mini" data-cap="${s}">Editar legenda</button></div>`;
+function tabs(){$('tabs').innerHTML=ALL.map(t=>`<button class="tab${t.id===tid?' on':''}" data-t="${esc(t.id)}">${esc(t.nome)}</button>`).join('')+`<button class="tab add2" id="newtr">+ nova trilha</button>`;
+ $('ttl').textContent='Trilha '+D.nome;document.title='Trilha '+D.nome;$('dirty').hidden=!dirty}
+function render(){tabs();
+ const empty=!D.B.length&&!D.I.length&&!D.F.length;
+ $('body').innerHTML=(empty&&!edit?`<p class="emp">Esta trilha ainda não tem etapas. Clique em <b>Editar trilha</b> para montá-la.</p>`:'')+
+  cap('b','Básico','var(--b)')+`<div class="trunk">${D.B.map((n,i)=>nodeH(n,zig(i))).join('')}<button class="add" data-add="B">+ etapa no básico</button></div>`+
+  cap('i','Intermediário','var(--i)')+`<div class="trunk">${D.I.map((n,i)=>nodeH(n,zig(i+1))).join('')}<button class="add" data-add="I">+ etapa no intermediário</button></div>`+
+  cap('f','Escolha sua área','var(--a)')+`<div class="fork" style="--n:${Math.max(D.F.length,1)}">${D.F.map(f=>`<div class="col"><h3>${esc(f.n)}</h3><button class="mini" data-area="${esc(f.id)}">Editar área</button>${f.s.map(n=>nodeH(n)).join('')}<button class="add" data-add="${esc(f.id)}">+ etapa</button></div>`).join('')}</div><div class="end" style="margin-top:16px"><button class="add" data-newarea="1">+ nova área</button></div>`+
+  cap('e','Experiente','var(--e)','#fff')+`<div class="end">${nodeH(D.E)}</div>`;
+ const A=all(),cnt=A.filter(n=>done[n.k]).length;
+ $('pc').textContent=cnt;$('pt').textContent=A.length;$('pb').style.width=(A.length?100*cnt/A.length:0)+'%';
+ draw();
+}
+// ligações
+function edges(){const e=[],ch=a=>a.forEach((n,i)=>i&&e.push([a[i-1].k,n.k]));
+ ch(D.B);if(D.B.length&&D.I.length)e.push([D.B.at(-1).k,D.I[0].k]);ch(D.I);
+ const last=D.I.at(-1)||D.B.at(-1);
+ D.F.forEach(f=>{if(!f.s.length)return;last&&e.push([last.k,f.s[0].k]);ch(f.s);e.push([f.s.at(-1).k,D.E.k])});return e}
+const map=$('map'),svg=$('wires');
+function ctr(k){const el=map.querySelector(`[data-k="${CSS.escape(k)}"] .dot`);if(!el)return null;const d=el.getBoundingClientRect(),m=map.getBoundingClientRect();return[d.left+d.width/2-m.left,d.top+d.height/2-m.top]}
+function draw(){const A=all();
+ svg.innerHTML=edges().map(([a,b])=>{const p=ctr(a),q=ctr(b);if(!p||!q)return'';const[x1,y1]=p,[x2,y2]=q,my=(y1+y2)/2,on=done[a]&&done[b],l=A.find(n=>n.k===b)?.l;
+  return `<path d="M${x1} ${y1}C${x1} ${my} ${x2} ${my} ${x2} ${y2}" stroke="${on?L[l]?.[1]:'var(--line)'}" stroke-width="${on?7:5}" fill="none" stroke-linecap="round" ${on?'':'stroke-dasharray="2 11"'}/>`}).join('')}
+const ro=new ResizeObserver(draw);ro.observe(map);
+
+// painel
+let cur=null,last=null;
+const sheet=$('sheet'),pv=$('pv');
+function openSheet(){last=document.activeElement;sheet.classList.add('on');$('px').focus()}
+function close(){sheet.classList.remove('on');cur=null;last&&last.focus&&last.focus()}
+function view(n){
+ cur={type:'node',k:n.k};$('pane').style.setProperty('--c',L[n.l][1]);
+ pv.innerHTML=`<span class="tag">${L[n.l][0]}${n.cp?' · checkpoint':''}</span><h2></h2><p class="d"></p><div class="meta"><b>${esc(hrs(n.h))}</b>tempo de estudo</div>`+
+  (n.c.length?'<ul>'+n.c.map(x=>`<li>${okUrl(x.u)?`<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.n)}</a>`:esc(x.n)}${x.s?'<br>'+esc(x.s):''}</li>`).join('')+'</ul>':'')+
+  (n.x?`<div class="cpx">Entrega: ${esc(n.x)}</div>`:'')+
+  `<div class="btns"><button class="go" id="bdone">${done[n.k]?'Desmarcar':'Marcar como concluída'}</button><button id="bclose">Fechar</button></div>`;
+ pv.querySelector('h2').textContent=n.t;pv.querySelector('.d').textContent=n.d;
+ $('bdone').onclick=async()=>{const b=$('bdone');b.disabled=true;await toggle(n);b.disabled=false;b.textContent=done[n.k]?'Desmarcar':'Marcar como concluída';if(REMOTO&&!quem)close()};
+ $('bclose').onclick=close;
+}
+const crsH=(x,i)=>`<div class="crs" data-i="${i}"><label>Nome do curso</label><input class="cn" value="${esc(x.n)}"><label>Link (https://)</label><input class="cu" value="${esc(x.u)}" inputmode="url"><label>Seções indicadas</label><input class="cs" value="${esc(x.s)}"><div class="btns"><button class="del rc" type="button">Remover curso</button></div></div>`;
+function form(n,isNew){
+ cur={type:'node',k:n.k,isNew};$('pane').style.setProperty('--c',L[n.l][1]);
+ const ex=n.k===D.E.k;
+ pv.innerHTML=`<h2>${isNew?'Nova etapa':'Editar etapa'}</h2><form class="f" id="ef">
+ <label for="ft">Título</label><input id="ft" required>
+ <div class="row"><div style="flex:1"><label for="fl">Nível (cor)</label><select id="fl">${Object.entries(L).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></div>
+ <div style="flex:1"><label for="fh">Horas de estudo</label><input id="fh" placeholder="ex. 12 ou ~4"></div></div>
+ <label for="fd">Descrição</label><textarea id="fd"></textarea>
+ ${ex?'':`<label class="chk"><input type="checkbox" id="fcp"> É um checkpoint (projeto prático)</label><label for="fx">Entrega do checkpoint</label><textarea id="fx" style="min-height:60px"></textarea>`}
+ <label>Cursos</label><div id="fcl">${n.c.map(crsH).join('')}</div>
+ <div class="btns"><button type="button" id="fadd">+ curso</button></div>
+ <div class="btns" style="margin-top:20px"><button class="go" type="submit">Salvar</button>${!ex&&!isNew?'<button type="button" id="fup">↑ Subir</button><button type="button" id="fdn">↓ Descer</button><button type="button" class="del" id="fdel">Excluir etapa</button>':''}<button type="button" id="fcancel">Cancelar</button></div>
+ <div class="msg" id="fmsg"></div></form>`;
+ $('ft').value=n.t;$('fl').value=n.l;$('fh').value=n.h;$('fd').value=n.d;
+ if(!ex){$('fcp').checked=!!n.cp;$('fx').value=n.x||''}
+ $('fadd').onclick=()=>{$('fcl').insertAdjacentHTML('beforeend',crsH({n:'',u:'',s:''},Date.now()))};
+ $('fcl').onclick=e=>{if(e.target.classList.contains('rc'))e.target.closest('.crs').remove()};
+ $('fcancel').onclick=close;
+ $('ef').onsubmit=async e=>{e.preventDefault();
+  const v={...n,t:$('ft').value.trim()||'Etapa',l:$('fl').value,h:$('fh').value.trim(),d:$('fd').value.trim(),
+   c:[...$('fcl').querySelectorAll('.crs')].map(r=>({n:r.querySelector('.cn').value.trim(),u:r.querySelector('.cu').value.trim(),s:r.querySelector('.cs').value.trim()})).filter(x=>x.n||x.u)};
+  if(!ex){v.cp=$('fcp').checked;v.x=v.cp?$('fx').value.trim():''}
+  if(v.c.some(x=>x.u&&!okUrl(x.u))){$('fmsg').textContent='Os links precisam começar com https://';return}
+  if(ex)D.E=v;else if(isNew){cur.list.push(v)}else{const[a,i]=where(n.k);a[i]=v}
+  if(await persist())close();};
+ if(!ex&&!isNew){
+  const mv=d=>async()=>{const[a,i]=where(n.k),j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];await persist();};
+  $('fup').onclick=mv(-1);$('fdn').onclick=mv(1);
+  $('fdel').onclick=async()=>{if($('fdel').dataset.sure!=='1'){$('fdel').dataset.sure='1';$('fdel').textContent='Confirmar exclusão';return}
+   const[a,i]=where(n.k);a.splice(i,1);if(await persist())close()};
+ }
+}
+function areaForm(f){
+ cur={type:'area',id:f.id};$('pane').style.setProperty('--c','var(--a)');
+ pv.innerHTML=`<h2>Editar área</h2><form class="f" id="af"><label for="an">Nome da área</label><input id="an" required>
+ <div class="btns" style="margin-top:20px"><button class="go" type="submit">Salvar</button><button type="button" id="al">← Mover</button><button type="button" id="ar">Mover →</button><button type="button" class="del" id="adel">Excluir área</button><button type="button" id="acancel">Cancelar</button></div><div class="msg" id="amsg"></div></form>`;
+ $('an').value=f.n;$('acancel').onclick=close;
+ $('af').onsubmit=async e=>{e.preventDefault();f.n=$('an').value.trim()||f.n;if(await persist())close()};
+ const mv=d=>async()=>{const i=D.F.indexOf(f),j=i+d;if(j<0||j>=D.F.length)return;[D.F[i],D.F[j]]=[D.F[j],D.F[i]];await persist()};
+ $('al').onclick=mv(-1);$('ar').onclick=mv(1);
+ $('adel').onclick=async()=>{const b=$('adel');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent=`Confirmar: apaga ${f.s.length} etapas`;return}
+  D.F.splice(D.F.indexOf(f),1);if(await persist())close()};
+}
+function capForm(s){
+ cur={type:'cap',s};$('pane').style.setProperty('--c','var(--sky)');
+ pv.innerHTML=`<h2>Editar legenda</h2><form class="f" id="cf"><label for="cv">Texto abaixo do nível</label><input id="cv"><div class="btns" style="margin-top:20px"><button class="go" type="submit">Salvar</button><button type="button" id="ccancel">Cancelar</button></div><div class="msg" id="cmsg"></div></form>`;
+ $('cv').value=D.cap[s];$('ccancel').onclick=close;
+ $('cf').onsubmit=async e=>{e.preventDefault();D.cap[s]=$('cv').value.trim();if(await persist())close()};
+}
+const nid=p=>p+Math.random().toString(36).slice(2,8);
+map.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.classList.contains('node')){const n=all().find(x=>x.k===b.dataset.k);if(!n)return;edit?form(n,false):view(n);openSheet();return}
+ if(!edit)return;
+ if(b.dataset.add){const list=b.dataset.add==='B'?D.B:b.dataset.add==='I'?D.I:D.F.find(f=>f.id===b.dataset.add)?.s;if(!list)return;
+  const n=N(nid('n'),b.dataset.add==='B'?'b':b.dataset.add==='I'?'i':'a','','', '',[]);form(n,true);cur.list=list;openSheet();return}
+ if(b.dataset.area){areaForm(D.F.find(f=>f.id===b.dataset.area));openSheet();return}
+ if(b.dataset.cap){capForm(b.dataset.cap);openSheet();return}
+ if(b.dataset.newarea){D.F.push({id:nid('a'),n:'Nova área',s:[]});persist().then(ok=>{if(ok){areaForm(D.F.at(-1));openSheet()}})}
+});
+$('px').onclick=close;$('sbg').onclick=close;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.contains('on'))close()});
+
+// salva rascunho neste navegador; publicar = baixar trilhas.js e subir no GitHub
+async function persist(){
+ try{localStorage.setItem(DKEY,JSON.stringify({base:window.TRILHAS.atualizado,trilhas:ALL}))}catch(e){}
+ dirty=true;render();return true;
+}
+function fileText(){return '// Dados das trilhas. Gere este arquivo pelo botão "Editar trilha" do site e substitua-o no GitHub.\nwindow.TRILHAS = '+JSON.stringify({atualizado:new Date().toLocaleString('sv').slice(0,16),trilhas:ALL},null,1).replace(/</g,'\\u003c')+';\n'}
+$('bdl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([fileText()],{type:'text/javascript'}));a.download='trilhas.js';document.body.appendChild(a);a.click();a.remove();$('pubmsg').textContent='Arquivo baixado. Agora suba trilhas.js no GitHub (veja o passo a passo ao lado).'};
+$('bcp').onclick=async()=>{try{await navigator.clipboard.writeText(fileText());$('pubmsg').textContent='Copiado. Cole no lugar do conteúdo de trilhas.js no GitHub.'}catch(e){$('pubmsg').textContent='Não deu para copiar; use Baixar.'}};
+$('bdisc').onclick=()=>{if($('bdisc').dataset.sure!=='1'){$('bdisc').dataset.sure='1';$('bdisc').textContent='Confirmar: descartar alterações';return}
+ try{localStorage.removeItem(DKEY)}catch(e){}location.reload()};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='newtr'){const nome=($('ntn')&&0)||'Nova trilha';const t={id:nid('t'),nome,cap:{b:'',i:'',f:'Escolha sua área',e:'Contínuo · metas definidas na 1:1'},B:[],I:[],F:[],E:N(nid('x'),'e','Multiplicador','contínuo','Metas definidas na 1:1.',[])};ALL.push(t);switchTo(t.id);if(!edit)$('edbtn').click();persist();trForm();openSheet();return}
+ switchTo(b.dataset.t)};
+function switchTo(id){tid=id;D=ALL.find(t=>t.id===id);done=REMOTO?{}:(DONE[tid]||(DONE[tid]={}));if(REMOTO){quem='';loadMembros()}try{localStorage.setItem('trilha-area',id)}catch(e){}history.replaceState(null,'','#'+id);close();render()}
+function trForm(){cur={type:'tr'};$('pane').style.setProperty('--c','var(--sky)');
+ pv.innerHTML=`<h2>Editar trilha</h2><form class="f" id="tf"><label for="tn">Nome da trilha (área da EJ)</label><input id="tn" required><div class="btns" style="margin-top:20px"><button class="go" type="submit">Salvar</button>${ALL.length>1?'<button type="button" class="del" id="tdel">Excluir trilha</button>':''}<button type="button" id="tcancel">Cancelar</button></div><div class="msg"></div></form>`;
+ $('tn').value=D.nome;$('tcancel').onclick=close;
+ $('tf').onsubmit=async e=>{e.preventDefault();D.nome=$('tn').value.trim()||D.nome;await persist();close()};
+ const d=$('tdel');if(d)d.onclick=async()=>{if(d.dataset.sure!=='1'){d.dataset.sure='1';d.textContent='Confirmar exclusão da trilha inteira';return}ALL.splice(ALL.indexOf(D),1);await persist();switchTo(ALL[0].id)}}
+$('btr').onclick=()=>{trForm();openSheet()};
+$('edbtn').onclick=()=>{edit=!edit;document.body.classList.toggle('ed',edit);$('edbtn').textContent=edit?'Pré-visualizar':'Voltar a editar';close();render()};
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&h!==tid&&ALL.some(t=>t.id===h))switchTo(h)});
+
+if(EDITOR){$('edbtn').click()}
+if(REMOTO){$('quemw').hidden=false;done={};$('quem').onchange=e=>{const v=e.target.value;try{localStorage.setItem('trilha-membro-'+tid,v)}catch(x){}loadProg(v)};loadMembros()}
+render();
+document.fonts&&document.fonts.ready.then(draw);
+
+
+}
+</script>
+</body>
+</html>
